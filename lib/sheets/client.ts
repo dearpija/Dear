@@ -9,7 +9,6 @@ export interface AppointmentSheetRecord {
   time: string;
   service: Service;
   name: string;
-  phone: string;
   patientType: PatientType;
   symptoms: string;
   queueNumber: string;
@@ -25,7 +24,6 @@ const HEADER_ROW = [
   "เวลา",
   "หมายเลขคิว",
   "ชื่อผู้จอง",
-  "เบอร์โทร",
   "บริการ",
   "ประเภทคนไข้",
   "อาการ",
@@ -55,18 +53,21 @@ async function ensureLogSheetExists(
     fields: "sheets.properties.title",
   });
   const exists = meta.data.sheets?.some((s) => s.properties?.title === SHEET_TAB_NAME);
-  if (exists) return;
 
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId,
-    requestBody: {
-      requests: [{ addSheet: { properties: { title: SHEET_TAB_NAME } } }],
-    },
-  });
+  if (!exists) {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: {
+        requests: [{ addSheet: { properties: { title: SHEET_TAB_NAME } } }],
+      },
+    });
+  }
 
+  // Always (re)write the header row so a column-set change (like removing phone) stays in
+  // sync even for a tab created by an older version of this code.
   await sheets.spreadsheets.values.update({
     spreadsheetId,
-    range: `'${SHEET_TAB_NAME}'!A1:I1`,
+    range: `'${SHEET_TAB_NAME}'!A1:H1`,
     valueInputOption: "USER_ENTERED",
     requestBody: { values: [HEADER_ROW] },
   });
@@ -78,7 +79,6 @@ function recordToRow(r: AppointmentSheetRecord): (string | number)[] {
     r.time,
     r.queueNumber,
     r.name,
-    r.phone,
     SERVICE_LABELS[r.service],
     PATIENT_TYPE_LABELS[r.patientType],
     r.symptoms,
@@ -98,7 +98,7 @@ export async function syncAppointmentToSheet(record: AppointmentSheetRecord): Pr
     await ensureLogSheetExists(sheets, sheetId);
     await sheets.spreadsheets.values.append({
       spreadsheetId: sheetId,
-      range: `'${SHEET_TAB_NAME}'!A:I`,
+      range: `'${SHEET_TAB_NAME}'!A:H`,
       valueInputOption: "USER_ENTERED",
       requestBody: { values: [recordToRow(record)] },
     });
@@ -121,7 +121,7 @@ export async function resyncPendingAppointments(): Promise<{ synced: number; fai
   const { data, error } = await supabase
     .from("appointments")
     .select(
-      "id, appointment_date, appointment_time, service, patient_name, patient_phone_enc, patient_type, symptoms_enc, queue_number, created_at",
+      "id, appointment_date, appointment_time, service, patient_name, patient_type, symptoms_enc, queue_number, created_at",
     )
     .is("sheets_synced_at", null)
     .order("appointment_date", { ascending: true })
@@ -139,7 +139,6 @@ export async function resyncPendingAppointments(): Promise<{ synced: number; fai
         time: String(row.appointment_time).slice(0, 5),
         service: row.service as Service,
         name: row.patient_name,
-        phone: decryptField(row.patient_phone_enc),
         patientType: row.patient_type as PatientType,
         symptoms: row.symptoms_enc ? decryptField(row.symptoms_enc) : "",
         queueNumber: row.queue_number,

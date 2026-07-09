@@ -48,7 +48,7 @@ export default async function StaffDashboardPage({
   let query = supabase
     .from("appointments")
     .select(
-      "id, appointment_date, appointment_time, service, patient_name, patient_phone_enc, patient_type, symptoms_enc, queue_number, sheets_synced_at, status",
+      "id, appointment_date, appointment_time, service, patient_name, patient_type, symptoms_enc, queue_number, sheets_synced_at, status",
     )
     .order("appointment_date", { ascending: true })
     .order("appointment_time", { ascending: true });
@@ -69,7 +69,6 @@ export default async function StaffDashboardPage({
     time: String(r.appointment_time).slice(0, 5),
     service: r.service as Service,
     name: r.patient_name,
-    phone: decryptField(r.patient_phone_enc),
     patientType: r.patient_type as PatientType,
     symptoms: r.symptoms_enc ? decryptField(r.symptoms_enc) : "",
     queueNumber: r.queue_number,

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { verifyPassword } from "@/lib/auth/password";
+import { verifyPasswordTimingSafe } from "@/lib/auth/password";
 import { COOKIE_NAME, SESSION_DURATION_SECONDS, createSessionToken } from "@/lib/auth/session";
 import { getRequestMeta, writeAccessLog } from "@/lib/access-log";
+import { isLoginLockedOut } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
@@ -13,6 +14,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "กรุณากรอกชื่อผู้ใช้และรหัสผ่าน" }, { status: 400 });
   }
 
+  if (await isLoginLockedOut(username, ip)) {
+    return NextResponse.json(
+      { error: "พยายามเข้าสู่ระบบผิดหลายครั้งเกินไป กรุณาลองใหม่ภายหลัง" },
+      { status: 429 },
+    );
+  }
+
   const supabase = createServiceClient();
   const { data: user } = await supabase
     .from("staff_users")
@@ -20,7 +28,8 @@ export async function POST(req: NextRequest) {
     .eq("username", username)
     .maybeSingle();
 
-  const valid = !!user?.is_active && (await verifyPassword(password, user.password_hash));
+  const passwordOk = await verifyPasswordTimingSafe(password, user?.password_hash);
+  const valid = !!user?.is_active && passwordOk;
 
   if (!valid) {
     await writeAccessLog({

@@ -3,8 +3,10 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { encryptField } from "@/lib/crypto/field-encryption";
 import { getClosureConfig } from "@/lib/clinic/closures";
 import { generateDaySlots, isDateBookable, isValidSlotTime } from "@/lib/time/slots";
-import { isValidPhone, normalizePhone, type BookingRequest } from "@/lib/types";
+import type { BookingRequest } from "@/lib/types";
 import { syncAppointmentToSheet } from "@/lib/sheets/client";
+import { getRequestMeta } from "@/lib/access-log";
+import { checkBookingRateLimit } from "@/lib/rate-limit";
 
 function queueNumberForTime(time: string): string {
   const idx = generateDaySlots().indexOf(time);
@@ -20,7 +22,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid JSON" }, { status: 400 });
   }
 
-  const { service, date, time, name, phone, patientType, symptoms, pdpaConsent } = body;
+  const { ip } = getRequestMeta(req);
+  const withinRateLimit = await checkBookingRateLimit(ip);
+  if (!withinRateLimit) {
+    return NextResponse.json(
+      { error: "มีการจองจากอุปกรณ์นี้บ่อยเกินไป กรุณาลองใหม่อีกครั้งในอีกสักครู่" },
+      { status: 429 },
+    );
+  }
+
+  const { service, date, time, name, patientType, symptoms, pdpaConsent } = body;
 
   if (service !== "new_consult" && service !== "follow_up") {
     return NextResponse.json({ error: "invalid service" }, { status: 400 });
@@ -35,9 +46,6 @@ export async function POST(req: NextRequest) {
   if (!name || !name.trim()) {
     return NextResponse.json({ error: "กรุณากรอกชื่อ-นามสกุล" }, { status: 400 });
   }
-  if (!phone || !isValidPhone(phone)) {
-    return NextResponse.json({ error: "กรุณากรอกเบอร์โทร 9-10 หลัก" }, { status: 400 });
-  }
   if (patientType !== "new" && patientType !== "returning") {
     return NextResponse.json({ error: "กรุณาเลือกประเภทคนไข้" }, { status: 400 });
   }
@@ -45,7 +53,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "กรุณายินยอมให้เก็บข้อมูลก่อนยืนยันนัดหมาย" }, { status: 400 });
   }
 
-  const cleanPhone = normalizePhone(phone);
   const queueNumber = queueNumberForTime(time);
   const nowIso = new Date().toISOString();
 
@@ -57,7 +64,6 @@ export async function POST(req: NextRequest) {
       appointment_time: time,
       service,
       patient_name: name.trim(),
-      patient_phone_enc: encryptField(cleanPhone),
       patient_type: patientType,
       symptoms_enc: symptoms?.trim() ? encryptField(symptoms.trim()) : null,
       queue_number: queueNumber,
@@ -84,7 +90,6 @@ export async function POST(req: NextRequest) {
     time,
     service,
     name: name.trim(),
-    phone: cleanPhone,
     patientType,
     symptoms: symptoms?.trim() ?? "",
     queueNumber: data.queue_number,

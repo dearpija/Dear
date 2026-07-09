@@ -17,7 +17,6 @@ export interface BookingRequest {
   date: string; // ISO yyyy-MM-dd
   time: string; // HH:mm
   name: string;
-  phone: string;
   patientType: PatientType;
   symptoms: string;
   pdpaConsent: boolean;
@@ -39,17 +38,7 @@ export interface ManagedAppointment {
   date: string;
   time: string;
   name: string;
-  phone: string;
   patientType: PatientType;
   symptoms: string;
   status: AppointmentStatus;
-}
-
-export function isValidPhone(phone: string): boolean {
-  const digits = phone.replace(/\D/g, "");
-  return digits.length >= 9 && digits.length <= 10;
-}
-
-export function normalizePhone(phone: string): string {
-  return phone.replace(/\D/g, "");
 }

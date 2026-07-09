@@ -1,9 +1,8 @@
-import { DateTime } from "luxon";
 import { createServiceClient } from "@/lib/supabase/server";
 import { decryptField } from "@/lib/crypto/field-encryption";
 import { getClosureConfig } from "@/lib/clinic/closures";
-import { isDateBookable, isValidSlotTime, TIMEZONE } from "@/lib/time/slots";
-import { normalizePhone, type ManagedAppointment, type PatientType, type Service } from "@/lib/types";
+import { isDateBookable, isValidSlotTime } from "@/lib/time/slots";
+import type { ManagedAppointment, PatientType, Service } from "@/lib/types";
 
 interface AppointmentRow {
   id: string;
@@ -13,7 +12,6 @@ interface AppointmentRow {
   appointment_date: string;
   appointment_time: string;
   patient_name: string;
-  patient_phone_enc: string;
   patient_type: string;
   symptoms_enc: string | null;
   status: string;
@@ -27,7 +25,6 @@ function rowToManaged(row: AppointmentRow): ManagedAppointment {
     date: row.appointment_date,
     time: row.appointment_time.slice(0, 5),
     name: row.patient_name,
-    phone: decryptField(row.patient_phone_enc),
     patientType: row.patient_type as PatientType,
     symptoms: row.symptoms_enc ? decryptField(row.symptoms_enc) : "",
     status: row.status as "confirmed" | "cancelled",
@@ -35,7 +32,7 @@ function rowToManaged(row: AppointmentRow): ManagedAppointment {
 }
 
 const ROW_COLUMNS =
-  "id, manage_token, queue_number, service, appointment_date, appointment_time, patient_name, patient_phone_enc, patient_type, symptoms_enc, status";
+  "id, manage_token, queue_number, service, appointment_date, appointment_time, patient_name, patient_type, symptoms_enc, status";
 
 export async function getAppointmentByToken(token: string): Promise<ManagedAppointment | null> {
   const supabase = createServiceClient();
@@ -55,27 +52,6 @@ export async function getAppointmentById(id: string): Promise<ManagedAppointment
   const supabase = createServiceClient();
   const { data } = await supabase.from("appointments").select(ROW_COLUMNS).eq("id", id).maybeSingle();
   return data ? rowToManaged(data as AppointmentRow) : null;
-}
-
-export async function findAppointmentsByPhoneAndQueue(
-  phone: string,
-  queueNumber: string,
-): Promise<ManagedAppointment[]> {
-  const cleanPhone = normalizePhone(phone);
-  const today = DateTime.now().setZone(TIMEZONE).toISODate();
-
-  const supabase = createServiceClient();
-  const { data } = await supabase
-    .from("appointments")
-    .select(ROW_COLUMNS)
-    .eq("queue_number", queueNumber)
-    .eq("status", "confirmed")
-    .gte("appointment_date", today ?? "1970-01-01")
-    .order("appointment_date", { ascending: true });
-
-  return ((data as AppointmentRow[]) ?? [])
-    .map(rowToManaged)
-    .filter((a) => normalizePhone(a.phone) === cleanPhone);
 }
 
 export type CancelResult = { ok: true } | { ok: false; error: string };

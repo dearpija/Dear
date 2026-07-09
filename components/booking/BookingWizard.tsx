@@ -17,7 +17,6 @@ interface WizardState {
   date: string | null;
   time: string | null;
   name: string;
-  phone: string;
   patientType: PatientType | null;
   symptoms: string;
   consent: boolean;
@@ -32,7 +31,6 @@ const INITIAL_STATE: WizardState = {
   date: null,
   time: null,
   name: "",
-  phone: "",
   patientType: null,
   symptoms: "",
   consent: false,
@@ -59,7 +57,6 @@ export function BookingWizard() {
           date: state.date,
           time: state.time,
           name: state.name,
-          phone: state.phone,
           patientType: state.patientType,
           symptoms: state.symptoms,
           pdpaConsent: state.consent,
@@ -119,7 +116,6 @@ export function BookingWizard() {
         {state.step === 4 && (
           <PatientInfoStep
             name={state.name}
-            phone={state.phone}
             patientType={state.patientType}
             symptoms={state.symptoms}
             onChange={(fields) => patch(fields)}

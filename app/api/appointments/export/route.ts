@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   let query = supabase
     .from("appointments")
     .select(
-      "appointment_date, appointment_time, service, patient_name, patient_phone_enc, patient_type, symptoms_enc, queue_number, created_at, status",
+      "appointment_date, appointment_time, service, patient_name, patient_type, symptoms_enc, queue_number, created_at, status",
     )
     .order("appointment_date", { ascending: true })
     .order("appointment_time", { ascending: true });
@@ -39,13 +39,12 @@ export async function GET(req: NextRequest) {
   }
 
   const rows: (string | number)[][] = [
-    ["วันที่", "เวลา", "หมายเลขคิว", "ชื่อผู้จอง", "เบอร์โทร", "บริการ", "ประเภทคนไข้", "อาการ", "สถานะ", "เวลาที่จอง"],
+    ["วันที่", "เวลา", "หมายเลขคิว", "ชื่อผู้จอง", "บริการ", "ประเภทคนไข้", "อาการ", "สถานะ", "เวลาที่จอง"],
     ...data.map((r) => [
       r.appointment_date,
       String(r.appointment_time).slice(0, 5),
       r.queue_number,
       r.patient_name,
-      decryptField(r.patient_phone_enc),
       SERVICE_LABELS[r.service as Service],
       PATIENT_TYPE_LABELS[r.patient_type as PatientType],
       r.symptoms_enc ? decryptField(r.symptoms_enc) : "",

@@ -8,7 +8,6 @@ export interface AppointmentRow {
   time: string;
   service: Service;
   name: string;
-  phone: string;
   patientType: PatientType;
   symptoms: string;
   queueNumber: string;
@@ -31,7 +30,6 @@ export function AppointmentsTable({ rows }: { rows: AppointmentRow[] }) {
             <th>เวลา</th>
             <th>บริการ</th>
             <th>ชื่อผู้จอง</th>
-            <th>เบอร์โทร</th>
             <th>ประเภท</th>
             <th>อาการ</th>
             <th>สถานะ</th>
@@ -47,7 +45,6 @@ export function AppointmentsTable({ rows }: { rows: AppointmentRow[] }) {
               <td>{r.time}</td>
               <td>{SERVICE_LABELS[r.service]}</td>
               <td>{r.name}</td>
-              <td>{r.phone}</td>
               <td>{PATIENT_TYPE_LABELS[r.patientType]}</td>
               <td>{r.symptoms || "—"}</td>
               <td>{r.status === "cancelled" ? "ยกเลิกแล้ว" : "ยืนยันแล้ว"}</td>
